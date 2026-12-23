@@ -16,8 +16,8 @@ function mockPool(rows: Array<{ id: string; body: string }>) {
 
 test("search scopes by user, scores each matched word, and passes the requested limit", async () => {
   const { pool, calls } = mockPool([
-    { id: "m1", body: "hello world" },
     { id: "m2", body: "hello" },
+    { id: "m1", body: "hello world" },
   ]);
   const hits = await searchMessages(pool, "user-1", "hello world", 1);
 
@@ -26,8 +26,9 @@ test("search scopes by user, scores each matched word, and passes the requested 
     { id: "m2", body: "hello", score: 1 },
   ]);
   assert.match(calls[0]!.query, /user_id = \$1/);
-  assert.match(calls[0]!.query, /body ilike \$2 and body ilike \$3 limit \$4/);
+  assert.match(calls[0]!.query, /body ilike \$2/);
   assert.deepEqual(calls[0]!.values, ["user-1", "%hello%", "%world%", 1]);
+  assert.deepEqual(hits.map((hit) => hit.id), ["m1", "m2"]);
 });
 
 test("search input cannot alter SQL and matching results are returned", async () => {
@@ -42,7 +43,15 @@ test("search input cannot alter SQL and matching results are returned", async ()
     { id: "m2", body: "safe too", score: 0 },
   ]);
   assert.equal(calls[0]!.query.includes(input), false);
-  assert.deepEqual(calls[0]!.values, ["user-1", "%%'%", "%OR%", "%true;%", "%--%", 20]);
+  assert.deepEqual(calls[0]!.values, ["user-1", "%\\%'%", "%OR%", "%true;%", "%--%", 20]);
+});
+
+test("wildcard characters are escaped for SQL and scored literally", async () => {
+  const { pool, calls } = mockPool([{ id: "m1", body: "100%_done\\" }]);
+  assert.deepEqual(await searchMessages(pool, "user-1", "%_"), [
+    { id: "m1", body: "100%_done\\", score: 1 },
+  ]);
+  assert.deepEqual(calls[0]!.values, ["user-1", "%\\%\\_%", 20]);
 });
 
 test("empty and unmatched searches return no hits safely", async () => {
