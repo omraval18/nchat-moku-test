@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Pool } from "pg";
+import { searchMessages } from "./search.js";
+
+function mockPool(rows: Array<{ id: string; body: string }>) {
+  const calls: Array<{ query: string; values: unknown[] }> = [];
+  const pool = {
+    query: async (query: string, values: unknown[]) => {
+      calls.push({ query, values });
+      return { rows };
+    },
+  } as unknown as Pool;
+  return { pool, calls };
+}
+
+test("search scopes by user and passes terms and limit as parameters", async () => {
+  const { pool, calls } = mockPool([{ id: "m1", body: "hello world" }]);
+  const hits = await searchMessages(pool, "user-1", "hello world", 5);
+
+  assert.deepEqual(hits, [{ id: "m1", body: "hello world", score: 2 }]);
+  assert.match(calls[0]!.query, /user_id = \$1/);
+  assert.match(calls[0]!.query, /body ilike \$2 and body ilike \$3 limit \$4/);
+  assert.deepEqual(calls[0]!.values, ["user-1", "%hello%", "%world%", 5]);
+});
+
+test("search input cannot alter SQL and matching results are returned", async () => {
+  const { pool, calls } = mockPool([
+    { id: "m1", body: "safe" },
+    { id: "m2", body: "safe too" },
+  ]);
+  const input = "%' OR true; --";
+
+  assert.deepEqual(await searchMessages(pool, "user-1", input), [
+    { id: "m1", body: "safe", score: 4 },
+    { id: "m2", body: "safe too", score: 4 },
+  ]);
+  assert.equal(calls[0]!.query.includes(input), false);
+  assert.deepEqual(calls[0]!.values, ["user-1", "%%'%", "%OR%", "%true;%", "%--%", 20]);
+});
+
+test("empty and unmatched searches return no hits safely", async () => {
+  const empty = mockPool([]);
+  assert.deepEqual(await searchMessages(empty.pool, "user-1", "  \t "), []);
+  assert.equal(empty.calls.length, 0);
+
+  const unmatched = mockPool([]);
+  assert.deepEqual(await searchMessages(unmatched.pool, "user-1", "missing"), []);
+});
+
+test("rejects invalid limits", async () => {
+  const { pool, calls } = mockPool([]);
+  await assert.rejects(searchMessages(pool, "user-1", "term", 0), RangeError);
+  await assert.rejects(searchMessages(pool, "user-1", "term", 1.5), RangeError);
+  assert.equal(calls.length, 0);
+});

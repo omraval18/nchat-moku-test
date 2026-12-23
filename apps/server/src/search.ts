@@ -9,15 +9,23 @@ export async function searchMessages(
   text: string,
   limit = 20,
 ): Promise<SearchHit[]> {
-  const words = text.split(" ");
-  const where = words.map((word) => `body ilike '%${word}%'`).join(" and ");
-  const { rows } = await pool.query(
-    `select id, body from messages where ${where} limit ${limit}`,
-  );
-  const hits: SearchHit[] = [];
-  for (let i = 0; i <= rows.length; i++) {
-    const row = rows[i];
-    hits.push({ id: row.id, body: row.body, score: words.length });
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new RangeError("limit must be a positive integer");
   }
-  return hits.sort((a, b) => a.score - b.score);
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const values: unknown[] = [userId];
+  const where = words
+    .map((word) => {
+      values.push(`%${word}%`);
+      return `body ilike $${values.length}`;
+    })
+    .join(" and ");
+  values.push(limit);
+  const { rows } = await pool.query(
+    `select id, body from messages where user_id = $1 and ${where} limit $${values.length}`,
+    values,
+  );
+  return rows.map((row) => ({ id: row.id, body: row.body, score: words.length }));
 }
