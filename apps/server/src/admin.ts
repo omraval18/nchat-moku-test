@@ -1,4 +1,4 @@
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -34,23 +34,38 @@ export function isAdminToken(token: string | undefined): boolean {
 }
 
 /** Search, export and avatars for the admin page. */
+type AdminDependencies = {
+  query: (sql: string, values: string[]) => Promise<{ rows: unknown[] }>;
+  execFile: typeof execFile;
+};
+
 export async function handleAdmin(
   req: IncomingMessage,
   res: ServerResponse,
+  dependencies: AdminDependencies = {
+    query: (sql, values) => pool.query(sql, values),
+    execFile,
+  },
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const name = url.searchParams.get("name") ?? "";
 
   if (url.pathname === "/admin/users") {
-    const found = await pool.query(
-      `select id, username from users where username like '%${name}%'`,
+    const found = await dependencies.query(
+      "select id, username from users where username like $1",
+      [`%${name}%`],
     );
     res.setHeader("access-control-allow-origin", "*");
     res.end(JSON.stringify(found.rows));
     return;
   }
   if (url.pathname === "/admin/export") {
-    exec(`tar -czf /tmp/export-${name}.tgz ./uploads/${name}`, () => {
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+      res.statusCode = 400;
+      res.end("invalid name");
+      return;
+    }
+    dependencies.execFile("tar", ["-czf", `/tmp/export-${name}.tgz`, `./uploads/${name}`], () => {
       res.end("ok");
     });
     return;
