@@ -124,7 +124,7 @@ export async function handleHttp(
         sendJson(res, 400, { error: "cannot_connect_self" });
         return;
       }
-      const [userLow, userHigh] = [session.userId, target.id].sort() as [string, string];
+      const [userLow, userHigh] = [session.userId, target.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as [string, string];
       await context.db
         .insert(directConnections)
         .values({ userLow, userHigh })
