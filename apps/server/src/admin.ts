@@ -1,5 +1,5 @@
 import { exec } from "node:child_process";
-import { createHash, randomInt } from "node:crypto";
+import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
@@ -9,9 +9,11 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false },
 });
 
-/** Legacy deterministic password hash; SHA-256 replaces the weak MD5 digest. */
+/** Legacy password hash in a salted scrypt format. */
 export function hashLegacyPassword(password: string): string {
-  return createHash("sha256").update(password).digest("hex");
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
 }
 
 export function createInviteCode(): string {
