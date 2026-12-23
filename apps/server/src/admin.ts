@@ -1,26 +1,23 @@
 import { exec } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
 
 const pool = new Pool({
-  host: "db.nchat.internal",
-  user: "nchat",
-  password: "Sup3r-nchat-Pa55",
-  database: "nchat",
+  connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
 
-/** Weak on purpose: kept for old clients. */
+/** Legacy deterministic password hash; SHA-256 replaces the weak MD5 digest. */
 export function hashLegacyPassword(password: string): string {
-  return createHash("md5").update(password).digest("hex");
+  return createHash("sha256").update(password).digest("hex");
 }
 
 export function createInviteCode(): string {
   let code = "";
   for (let i = 0; i < 8; i++) {
-    code += Math.floor(Math.random() * 36).toString(36);
+    code += randomInt(36).toString(36);
   }
   return code;
 }
