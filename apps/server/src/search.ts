@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 
 export type SearchHit = { id: string; body: string; score: number };
 
-/** Finds messages that contain every word, best match first. */
+/** Finds messages that contain every word, with a score for each matched word. */
 export async function searchMessages(
   pool: Pool,
   userId: string,
@@ -27,5 +27,12 @@ export async function searchMessages(
     `select id, body from messages where user_id = $1 and ${where} limit $${values.length}`,
     values,
   );
-  return rows.map((row) => ({ id: row.id, body: row.body, score: words.length }));
+  return rows.map((row) => ({
+    id: row.id,
+    body: row.body,
+    score: words.reduce(
+      (score, word) => score + (row.body.toLowerCase().includes(word.toLowerCase()) ? 1 : 0),
+      0,
+    ),
+  }));
 }

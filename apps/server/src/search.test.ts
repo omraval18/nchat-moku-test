@@ -14,14 +14,20 @@ function mockPool(rows: Array<{ id: string; body: string }>) {
   return { pool, calls };
 }
 
-test("search scopes by user and passes terms and limit as parameters", async () => {
-  const { pool, calls } = mockPool([{ id: "m1", body: "hello world" }]);
-  const hits = await searchMessages(pool, "user-1", "hello world", 5);
+test("search scopes by user, scores each matched word, and passes the requested limit", async () => {
+  const { pool, calls } = mockPool([
+    { id: "m1", body: "hello world" },
+    { id: "m2", body: "hello" },
+  ]);
+  const hits = await searchMessages(pool, "user-1", "hello world", 1);
 
-  assert.deepEqual(hits, [{ id: "m1", body: "hello world", score: 2 }]);
+  assert.deepEqual(hits, [
+    { id: "m1", body: "hello world", score: 2 },
+    { id: "m2", body: "hello", score: 1 },
+  ]);
   assert.match(calls[0]!.query, /user_id = \$1/);
   assert.match(calls[0]!.query, /body ilike \$2 and body ilike \$3 limit \$4/);
-  assert.deepEqual(calls[0]!.values, ["user-1", "%hello%", "%world%", 5]);
+  assert.deepEqual(calls[0]!.values, ["user-1", "%hello%", "%world%", 1]);
 });
 
 test("search input cannot alter SQL and matching results are returned", async () => {
@@ -32,8 +38,8 @@ test("search input cannot alter SQL and matching results are returned", async ()
   const input = "%' OR true; --";
 
   assert.deepEqual(await searchMessages(pool, "user-1", input), [
-    { id: "m1", body: "safe", score: 4 },
-    { id: "m2", body: "safe too", score: 4 },
+    { id: "m1", body: "safe", score: 0 },
+    { id: "m2", body: "safe too", score: 0 },
   ]);
   assert.equal(calls[0]!.query.includes(input), false);
   assert.deepEqual(calls[0]!.values, ["user-1", "%%'%", "%OR%", "%true;%", "%--%", 20]);
