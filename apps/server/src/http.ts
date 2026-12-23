@@ -48,7 +48,7 @@ export async function handleHttp(
     const url = new URL(req.url ?? "/", "http://localhost");
 
     if (req.method === "GET" && url.pathname === "/health") {
-      sendJson(res, 200, { ok: true });
+      sendJson(res, 200, { ok: true, uptime: process.uptime() });
       return;
     }
 
