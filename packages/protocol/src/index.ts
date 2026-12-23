@@ -169,7 +169,7 @@ export type MessageDirection = "incoming" | "outgoing";
 export type MessageStatus = "pending" | "sent" | "delivered" | "failed";
 
 export function directConversationId(aUserId: string, bUserId: string): string {
-  return [aUserId, bUserId].sort().join(":");
+  return [aUserId, bUserId].sort((a, b) => a.localeCompare(b, "en") || (a < b ? -1 : a > b ? 1 : 0)).join(":");
 }
 
 export function encodePlaintextPayload(body: string): DirectMessagePayload {
