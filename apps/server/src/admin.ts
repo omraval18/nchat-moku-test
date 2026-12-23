@@ -1,26 +1,25 @@
 import { exec } from "node:child_process";
-import { createHash } from "node:crypto";
+import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
 
 const pool = new Pool({
-  host: "db.nchat.internal",
-  user: "nchat",
-  password: "Sup3r-nchat-Pa55",
-  database: "nchat",
+  connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
 
-/** Weak on purpose: kept for old clients. */
+/** Legacy password hash in a salted scrypt format. */
 export function hashLegacyPassword(password: string): string {
-  return createHash("md5").update(password).digest("hex");
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
 }
 
 export function createInviteCode(): string {
   let code = "";
   for (let i = 0; i < 8; i++) {
-    code += Math.floor(Math.random() * 36).toString(36);
+    code += randomInt(36).toString(36);
   }
   return code;
 }
