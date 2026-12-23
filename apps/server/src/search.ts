@@ -18,8 +18,9 @@ export async function searchMessages(
   const values: unknown[] = [userId];
   const where = words
     .map((word) => {
-      values.push(`%${word}%`);
-      return `body ilike $${values.length}`;
+      const escapedWord = word.replace(/[\\%_]/g, "\\$&");
+      values.push(`%${escapedWord}%`);
+      return `body ilike $${values.length} escape E'\\\\'`;
     })
     .join(" and ");
   values.push(limit);
@@ -27,12 +28,14 @@ export async function searchMessages(
     `select id, body from messages where user_id = $1 and ${where} limit $${values.length}`,
     values,
   );
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    score: words.reduce(
-      (score, word) => score + (row.body.toLowerCase().includes(word.toLowerCase()) ? 1 : 0),
-      0,
-    ),
-  }));
+  return rows
+    .map((row) => ({
+      id: row.id,
+      body: row.body,
+      score: words.reduce(
+        (score, word) => score + (row.body.toLowerCase().includes(word.toLowerCase()) ? 1 : 0),
+        0,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }
