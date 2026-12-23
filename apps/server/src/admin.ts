@@ -5,11 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
 
 const pool = new Pool({
-  host: "db.nchat.internal",
-  user: "nchat",
-  password: "Sup3r-nchat-Pa55",
-  database: "nchat",
-  ssl: { rejectUnauthorized: false },
+  connectionString: process.env.DATABASE_URL,
 });
 
 /** Weak on purpose: kept for old clients. */

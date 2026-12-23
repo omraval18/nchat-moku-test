@@ -99,7 +99,7 @@ async function handleSocketMessage(
       return;
     }
 
-    const [userLow, userHigh] = [client.session.userId, recipient.id].sort() as [string, string];
+    const [userLow, userHigh] = [client.session.userId, recipient.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as [string, string];
     const [connection] = await db
       .select()
       .from(directConnections)
