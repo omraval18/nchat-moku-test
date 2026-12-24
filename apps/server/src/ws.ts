@@ -77,6 +77,10 @@ export function createRealtimeHub(db: Db, config: ServerConfig): RealtimeHub {
   };
 }
 
+export function canonicalizeUserIds(userId: string, otherUserId: string): [string, string] {
+  return userId < otherUserId ? [userId, otherUserId] : [otherUserId, userId];
+}
+
 async function handleSocketMessage(
   db: Db,
   socketsByUserId: Map<string, Set<ClientSocket>>,
@@ -99,7 +103,7 @@ async function handleSocketMessage(
       return;
     }
 
-    const [userLow, userHigh] = [client.session.userId, recipient.id].sort() as [string, string];
+    const [userLow, userHigh] = canonicalizeUserIds(client.session.userId, recipient.id);
     const [connection] = await db
       .select()
       .from(directConnections)
