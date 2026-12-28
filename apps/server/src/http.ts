@@ -124,7 +124,7 @@ export async function handleHttp(
         sendJson(res, 400, { error: "cannot_connect_self" });
         return;
       }
-      const [userLow, userHigh] = [session.userId, target.id].sort() as [string, string];
+      const [userLow, userHigh] = [session.userId, target.id].sort((a, b) => a.localeCompare(b)) as [string, string];
       await context.db
         .insert(directConnections)
         .values({ userLow, userHigh })
@@ -151,7 +151,7 @@ export async function handleHttp(
         return;
       }
       if (target.id !== session.userId) {
-        const [userLow, userHigh] = [session.userId, target.id].sort() as [string, string];
+        const [userLow, userHigh] = [session.userId, target.id].sort((a, b) => a.localeCompare(b)) as [string, string];
         const [connection] = await context.db
           .select()
           .from(directConnections)
@@ -259,7 +259,7 @@ export async function handleHttp(
         return;
       }
       if (target.id !== session.userId) {
-        const [userLow, userHigh] = [session.userId, target.id].sort() as [string, string];
+        const [userLow, userHigh] = [session.userId, target.id].sort((a, b) => a.localeCompare(b)) as [string, string];
         const [connection] = await context.db
           .select()
           .from(directConnections)
